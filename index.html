@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ғылым тарихы мен философиясы</title>
-<meta name="claude:search" content="Ғылым тарихы мен философиясы пәні бойынша 200 сұрақтық жаттау тесті, қазақ тілінде. Сұрақтар 20-дан 10 бөлікке бөлінген, бір бөлікті жаттамай келесісі ашылмайды, қате жауаптар жатталғанша қайталанады. Минималды ақ дизайн. Quiz, flashcards, exam prep, philosophy of science test.">
+<meta name="claude:search" content="Ғылым тарихы мен философиясы пәні бойынша 200 сұрақтық жаттау тесті, қазақ тілінде. Сұрақтар 20-дан 10 бөлікке бөлінген, бір қате жауаптар жатталғанша қайталанады. Минималды ақ дизайн. Quiz, flashcards, exam prep, philosophy of science test.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#111;--mut:#888;--line:#e6e6e6;--soft:#f5f5f5;--ok:#1a7f4b;--okb:#f3faf6;--bad:#c8372d;--badb:#fdf4f3}
@@ -21,7 +21,7 @@ h1{font-size:clamp(24px,5vw,32px);line-height:1.15;margin:0 0 4px;font-weight:60
 .stat{margin-top:10px;font-size:13px;color:var(--mut)}
 </style>
 <header class="wrap"><h1>Ғылым тарихы мен философиясы</h1>
-<p class="sub">200 сұрақ · 10 бөлік · бөлікті жаттамай келесісі ашылмайды</p>
+<p class="sub">200 сұрақ · 10 бөлік · кез келген бөліктен бастай беріңіз</p>
 <div class="bar"><i id="pbar"></i></div><div class="stat" id="stat"></div></header>
 <style>
 main{padding:20px 0 48px}
@@ -65,7 +65,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 let store={done:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.done)store=s}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
-const unlocked=()=>{let u=0;while(u<PARTS&&store.done[u]!==undefined)u++;return u};// index of first not-done part
+const unlocked=()=>PARTS;// index of first not-done part
 const range=p=>Q.map((_,i)=>i).filter(i=>Math.floor(i/SIZE)===p);
 let st={view:'home'};let busy=false;
 function header(){const d=Object.keys(store.done).filter(k=>k<PARTS).length;
@@ -73,10 +73,10 @@ function header(){const d=Object.keys(store.done).filter(k=>k<PARTS).length;
 function home(){
   st={view:'home'};header();const u=unlocked();
   let h=Array.from({length:PARTS},(_,p)=>{const a=p*SIZE+1,b=Math.min((p+1)*SIZE,Q.length),done=store.done[p]!==undefined,open=p<=u;
-    return `<div class="part ${open?'':'lock'}"><div class="t"><b>${p+1}-бөлік</b><span>№${a}–${b} · ${done?`<span class="tag">жатталды · ${store.done[p]}/${b-a+1}</span>`:open?'ашық':'жабық · алдыңғы бөлікті жатта'}</span></div>
+    return `<div class="part ${open?'':'lock'}"><div class="t"><b>${p+1}-бөлік</b><span>№${a}–${b} · ${done?`<span class="tag">жатталды · ${store.done[p]}/${b-a+1}</span>`:'ашық'}</span></div>
     <div class="acts">${open?`<button data-s="${p}">Қарап шығу</button><button class="${done?'':'go'}" data-p="${p}">${done?'Қайталау':'Бастау'}</button>`:''}</div></div>`}).join('');
   const all=u>=PARTS;
-  h+=`<div class="part ${all?'':'lock'}"><div class="t"><b>Қорытынды тест</b><span>200 сұрақ аралас · ${all?'ашық':'барлық бөлік жатталғанда ашылады'}</span></div><div class="acts">${all?'<button class="go" data-p="all">Бастау</button>':''}</div></div>
+  h+=`<div class="part ${all?'':'lock'}"><div class="t"><b>Қорытынды тест</b><span>200 сұрақ аралас · ашық</span></div><div class="acts">${all?'<button class="go" data-p="all">Бастау</button>':''}</div></div>
   <button class="reset" id="rst">Прогресті басынан бастау</button>`;
   const dp=Object.keys(store.done).map(Number).filter(p=>p<PARTS).sort((a,b)=>a-b);
   if(dp.length){
@@ -160,8 +160,8 @@ function finish(){
   const next=p!=='all'&&p!=='review'&&p+1<PARTS?p+1:null;
   $('app').innerHTML=`<div class="done"><div class="big">${st.first}/${st.total}</div>
   <p>${p==='review'?`Шолу (${st.label}-бөлік): бірінші айналымдағы дұрыс жауаптар. Қателер ${st.round-1} айналымда қайталанды.`:`1-айналымдағы дұрыс жауаптар. Барлық сұрақ ${st.round} айналымда, әрқайсысы қатарынан ${st.need} рет дұрыс жауап беріліп жатталды.`}</p>
-  ${next!==null?`<p><b style="color:var(--ink)">${next+1}-бөлік ашылды</b></p>`:p!=='all'&&p!=='review'?'<p><b style="color:var(--ink)">Қорытынды тест ашылды</b></p>':''}
-  <div class="ctl">${next!==null?`<button class="go" id="nx">${next+1}-бөлікті бастау</button>`:''}<button id="again">${p==='review'?'Шолуды қайталау':'Осы бөлікті қайталау'}</button><button id="hm">Бөлімдер</button></div></div>`;
+  
+  <div class="ctl">${next!==null?`<button class="go" id="nx">Келесі: ${next+1}-бөлік</button>`:''}<button id="again">${p==='review'?'Шолуды қайталау':'Осы бөлікті қайталау'}</button><button id="hm">Бөлімдер</button></div></div>`;
   if($('nx'))$('nx').onclick=()=>start(next);
   $('again').onclick=()=>p==='review'?start('review',[...new Set(st.ids.map(i=>Math.floor(i/SIZE)))]):start(p);$('hm').onclick=home;
 }
