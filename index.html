@@ -48,6 +48,8 @@ main{padding:20px 0 48px}
 .big{font-size:56px;font-weight:500;letter-spacing:-.03em;line-height:1}
 .done p{color:var(--mut)}.done .ctl{flex-wrap:wrap;justify-content:center}
 .li{padding:14px 0;border-bottom:1px solid var(--line)}.li .n{color:var(--mut);font-size:13px}.li .a{color:var(--ok);font-weight:500;margin-top:4px}
+.rev{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px;display:grid;gap:10px}.rev b{font-weight:600}.rev>span{font-size:13px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 12px;min-height:40px;font-size:14px;cursor:pointer}.chips input{width:18px;height:18px;accent-color:var(--ink)}
 .reset{background:none;border:0;color:var(--mut);font-size:13px;text-decoration:underline;margin-top:28px;padding:0}
 .hint{color:var(--mut);font-size:13px;margin-top:16px;text-align:center}
 </style>
@@ -76,7 +78,18 @@ function home(){
   const all=u>=PARTS;
   h+=`<div class="part ${all?'':'lock'}"><div class="t"><b>Қорытынды тест</b><span>200 сұрақ аралас · ${all?'ашық':'барлық бөлік жатталғанда ашылады'}</span></div><div class="acts">${all?'<button class="go" data-p="all">Бастау</button>':''}</div></div>
   <button class="reset" id="rst">Прогресті басынан бастау</button>`;
+  const dp=Object.keys(store.done).map(Number).filter(p=>p<PARTS).sort((a,b)=>a-b);
+  if(dp.length){
+    h=`<div class="rev"><b>Шолу</b><span>Жатталған бөліктерді араластырып қайталау. Қайсысын қосатыныңызды таңдаңыз:</span>
+    <div class="chips">${dp.map(p=>`<label><input type="checkbox" data-r="${p}" checked> ${p+1}-бөлік</label>`).join('')}</div>
+    <button class="go" id="rv"></button></div>`+h;
+  }
   $('app').innerHTML=h;
+  const rv=$('rv');
+  if(rv){const sel=()=>[...document.querySelectorAll('[data-r]')].filter(x=>x.checked).map(x=>+x.dataset.r);
+    const upd=()=>{const s=sel();rv.disabled=!s.length;rv.textContent=s.length?`Шолуды бастау · ${s.length*SIZE} сұрақ`:'Бөлік таңдаңыз'};
+    document.querySelectorAll('[data-r]').forEach(x=>x.onchange=upd);upd();
+    rv.onclick=()=>{const s=sel();if(s.length)start('review',s)}}
   $('app').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>start(b.dataset.p==='all'?'all':+b.dataset.p));
   $('app').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>study(+b.dataset.s));
   $('rst').onclick=e=>{if(e.target.dataset.c){store={done:{}};save();home()}else{e.target.dataset.c=1;e.target.textContent='Растау үшін тағы басыңыз'}};
@@ -88,16 +101,15 @@ function study(p){
   `<div class="ctl"><button class="go" id="gt">Тестті бастау</button></div>`;
   $('bk').onclick=home;$('gt').onclick=()=>start(p);scrollTo({top:0});
 }
-function start(p){
-  const ids=p==='all'?Q.map((_,i)=>i):range(p);
-  st={view:'quiz',part:p,phase:'test',lpos:0,learn:ids.slice(),order:shuffle(ids),pos:0,round:1,streak:{},picked:{},perm:{},first:null,firstOk:0,total:ids.length,ids};
+function start(p,sel){
+  const ids=p==='all'?Q.map((_,i)=>i):p==='review'?sel.flatMap(range):range(p);
+  st={view:'quiz',part:p,phase:'test',lpos:0,learn:ids.slice(),order:shuffle(ids),pos:0,round:1,streak:{},picked:{},perm:{},first:null,firstOk:0,total:ids.length,ids,need:p==='review'?1:2,label:p==='review'?sel.map(x=>x+1).join(', '):''};
   quiz();
 }
 function permFor(i){return st.perm[i]||(st.perm[i]=shuffle(Q[i].o.map((_,k)=>k)))}
-const NEED=2;
-function mastered(){return st.ids.filter(i=>(st.streak[i]||0)>=NEED).length}
+function mastered(){return st.ids.filter(i=>(st.streak[i]||0)>=st.need).length}
 function quiz(){
-  const name=st.part==='all'?'Қорытынды тест':`${st.part+1}-бөлік`;
+  const name=st.part==='all'?'Қорытынды тест':st.part==='review'?`Шолу (${st.label})`:`${st.part+1}-бөлік`;
   if(st.phase==='learn'){
     const i=st.learn[st.lpos],q=Q[i];
     $('app').innerHTML=`<div class="top"><button class="back" id="bk">← Бөлімдер</button><span>${name} · <b style="color:var(--ink);font-weight:500">танысу</b> ${st.lpos+1} / ${st.learn.length}</span></div>
@@ -118,7 +130,7 @@ function quiz(){
    return `<button class="opt ${c}" data-k="${k}" ${ans?'disabled':''}><span class="k">${L[j]}</span><span>${esc(q.o[k])}</span></button>`}).join('')}</div>
   <div class="fb ${ans?(ok?'ok':'bad'):''}">${ans?(ok?'Дұрыс':pick<0?'Дұрыс жауабын есте сақтаңыз':'Қате · дұрыс жауабын есте сақтаңыз'):''}</div>
   <div class="ctl">${ans?'<button class="go" id="nx">Келесі →</button>':'<button id="idk">Білмеймін</button>'}</div>
-  <p class="hint">Сұрақ қатарынан ${NEED} рет дұрыс жауап берілгенде ғана жатталды деп есептеледі</p>`;
+  <p class="hint">${st.need>1?`Сұрақ қатарынан ${st.need} рет дұрыс жауап берілгенде ғана жатталды деп есептеледі`:'Қате кеткен сұрақтар дұрыс жауап бергенше қайталанады'}</p>`;
   $('app').querySelectorAll('button.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.k));
   $('bk').onclick=home;
   if($('idk'))$('idk').onclick=()=>answer(-1);
@@ -136,22 +148,22 @@ function advance(){
   st.pos++;
   if(st.pos>=st.order.length){
     if(st.round===1)st.first=st.firstOk;
-    const left=st.ids.filter(i=>(st.streak[i]||0)<NEED);
+    const left=st.ids.filter(i=>(st.streak[i]||0)<st.need);
     if(left.length){st.order=shuffle(left);st.round++;st.pos=0;left.forEach(i=>{delete st.picked[i];delete st.perm[i]})}
   }
   quiz();scrollTo({top:0});
 }
 function finish(){
   const p=st.part;
-  if(p!=='all'){const prev=store.done[p];store.done[p]=prev===undefined?st.first:Math.max(prev,st.first);save()}
+  if(p!=='all'&&p!=='review'){const prev=store.done[p];store.done[p]=prev===undefined?st.first:Math.max(prev,st.first);save()}
   header();
-  const next=p!=='all'&&p+1<PARTS?p+1:null;
+  const next=p!=='all'&&p!=='review'&&p+1<PARTS?p+1:null;
   $('app').innerHTML=`<div class="done"><div class="big">${st.first}/${st.total}</div>
-  <p>1-айналымдағы дұрыс жауаптар. Барлық сұрақ ${st.round} айналымда, әрқайсысы қатарынан ${NEED} рет дұрыс жауап беріліп жатталды.</p>
-  ${next!==null?`<p><b style="color:var(--ink)">${next+1}-бөлік ашылды</b></p>`:p!=='all'?'<p><b style="color:var(--ink)">Қорытынды тест ашылды</b></p>':''}
-  <div class="ctl">${next!==null?`<button class="go" id="nx">${next+1}-бөлікті бастау</button>`:''}<button id="again">Осы бөлікті қайталау</button><button id="hm">Бөлімдер</button></div></div>`;
+  <p>${p==='review'?`Шолу (${st.label}-бөлік): бірінші айналымдағы дұрыс жауаптар. Қателер ${st.round-1} айналымда қайталанды.`:`1-айналымдағы дұрыс жауаптар. Барлық сұрақ ${st.round} айналымда, әрқайсысы қатарынан ${st.need} рет дұрыс жауап беріліп жатталды.`}</p>
+  ${next!==null?`<p><b style="color:var(--ink)">${next+1}-бөлік ашылды</b></p>`:p!=='all'&&p!=='review'?'<p><b style="color:var(--ink)">Қорытынды тест ашылды</b></p>':''}
+  <div class="ctl">${next!==null?`<button class="go" id="nx">${next+1}-бөлікті бастау</button>`:''}<button id="again">${p==='review'?'Шолуды қайталау':'Осы бөлікті қайталау'}</button><button id="hm">Бөлімдер</button></div></div>`;
   if($('nx'))$('nx').onclick=()=>start(next);
-  $('again').onclick=()=>start(p);$('hm').onclick=home;
+  $('again').onclick=()=>p==='review'?start('review',[...new Set(st.ids.map(i=>Math.floor(i/SIZE)))]):start(p);$('hm').onclick=home;
 }
 addEventListener('keydown',e=>{if(st.view!=='quiz'||busy||st.phase!=='test')return;if(e.key==='Enter'&&$('nx')){advance();return}const j='12345678'.indexOf(e.key);const i=st.order[st.pos];
   if(j>=0&&i!==undefined){const p=permFor(i);if(p[j]!==undefined)answer(p[j])}});
