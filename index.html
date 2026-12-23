@@ -78,16 +78,13 @@ function home(){
   const all=u>=PARTS;
   h+=`<div class="part ${all?'':'lock'}"><div class="t"><b>Қорытынды тест</b><span>200 сұрақ аралас · ашық</span></div><div class="acts">${all?'<button class="go" data-p="all">Бастау</button>':''}</div></div>
   <button class="reset" id="rst">Прогресті басынан бастау</button>`;
-  const dp=Object.keys(store.done).map(Number).filter(p=>p<PARTS).sort((a,b)=>a-b);
-  if(dp.length){
-    h=`<div class="rev"><b>Шолу</b><span>Жатталған бөліктерді араластырып қайталау. Қайсысын қосатыныңызды таңдаңыз:</span>
-    <div class="chips">${dp.map(p=>`<label><input type="checkbox" data-r="${p}" checked> ${p+1}-бөлік</label>`).join('')}</div>
+  h=`<div class="rev"><b>Бірнеше бөлікті қосып жаттау</b><span>Қалаған бөліктеріңізді белгілеңіз, сұрақтары араласып келеді. Жатталған бөліктер алдын ала белгіленген.</span>
+    <div class="chips">${Array.from({length:PARTS},(_,p)=>`<label><input type="checkbox" data-r="${p}" ${store.done[p]!==undefined?'checked':''}> ${p+1}${store.done[p]!==undefined?' ✓':''}</label>`).join('')}</div>
     <button class="go" id="rv"></button></div>`+h;
-  }
   $('app').innerHTML=h;
   const rv=$('rv');
   if(rv){const sel=()=>[...document.querySelectorAll('[data-r]')].filter(x=>x.checked).map(x=>+x.dataset.r);
-    const upd=()=>{const s=sel();rv.disabled=!s.length;rv.textContent=s.length?`Шолуды бастау · ${s.length*SIZE} сұрақ`:'Бөлік таңдаңыз'};
+    const upd=()=>{const s=sel();rv.disabled=!s.length;rv.textContent=s.length?`Бастау · ${s.length} бөлік · ${s.length*SIZE} сұрақ`:'Бөлік таңдаңыз'};
     document.querySelectorAll('[data-r]').forEach(x=>x.onchange=upd);upd();
     rv.onclick=()=>{const s=sel();if(s.length)start('review',s)}}
   $('app').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>start(b.dataset.p==='all'?'all':+b.dataset.p));
@@ -103,13 +100,13 @@ function study(p){
 }
 function start(p,sel){
   const ids=p==='all'?Q.map((_,i)=>i):p==='review'?sel.flatMap(range):range(p);
-  st={view:'quiz',part:p,phase:'test',lpos:0,learn:ids.slice(),order:shuffle(ids),pos:0,round:1,streak:{},picked:{},perm:{},first:null,firstOk:0,total:ids.length,ids,need:p==='review'?1:2,label:p==='review'?sel.map(x=>x+1).join(', '):''};
+  st={view:'quiz',part:p,phase:'test',lpos:0,learn:ids.slice(),order:shuffle(ids),pos:0,round:1,streak:{},picked:{},perm:{},first:null,firstOk:0,total:ids.length,ids,need:p==='review'&&sel.every(x=>store.done[x]!==undefined)?1:2,label:p==='review'?sel.map(x=>x+1).join(', '):''};
   quiz();
 }
 function permFor(i){return st.perm[i]||(st.perm[i]=shuffle(Q[i].o.map((_,k)=>k)))}
 function mastered(){return st.ids.filter(i=>(st.streak[i]||0)>=st.need).length}
 function quiz(){
-  const name=st.part==='all'?'Қорытынды тест':st.part==='review'?`Шолу (${st.label})`:`${st.part+1}-бөлік`;
+  const name=st.part==='all'?'Қорытынды тест':st.part==='review'?`${st.label}-бөліктер`:`${st.part+1}-бөлік`;
   if(st.phase==='learn'){
     const i=st.learn[st.lpos],q=Q[i];
     $('app').innerHTML=`<div class="top"><button class="back" id="bk">← Бөлімдер</button><span>${name} · <b style="color:var(--ink);font-weight:500">танысу</b> ${st.lpos+1} / ${st.learn.length}</span></div>
@@ -159,9 +156,9 @@ function finish(){
   header();
   const next=p!=='all'&&p!=='review'&&p+1<PARTS?p+1:null;
   $('app').innerHTML=`<div class="done"><div class="big">${st.first}/${st.total}</div>
-  <p>${p==='review'?`Шолу (${st.label}-бөлік): бірінші айналымдағы дұрыс жауаптар. Қателер ${st.round-1} айналымда қайталанды.`:`1-айналымдағы дұрыс жауаптар. Барлық сұрақ ${st.round} айналымда, әрқайсысы қатарынан ${st.need} рет дұрыс жауап беріліп жатталды.`}</p>
+  <p>${p==='review'?`${st.label}-бөліктер бірге: бірінші айналымдағы дұрыс жауаптар. Қателер ${st.round-1} айналымда қайталанды.`:`1-айналымдағы дұрыс жауаптар. Барлық сұрақ ${st.round} айналымда, әрқайсысы қатарынан ${st.need} рет дұрыс жауап беріліп жатталды.`}</p>
   
-  <div class="ctl">${next!==null?`<button class="go" id="nx">Келесі: ${next+1}-бөлік</button>`:''}<button id="again">${p==='review'?'Шолуды қайталау':'Осы бөлікті қайталау'}</button><button id="hm">Бөлімдер</button></div></div>`;
+  <div class="ctl">${next!==null?`<button class="go" id="nx">Келесі: ${next+1}-бөлік</button>`:''}<button id="again">${p==='review'?'Тағы қайталау':'Осы бөлікті қайталау'}</button><button id="hm">Бөлімдер</button></div></div>`;
   if($('nx'))$('nx').onclick=()=>start(next);
   $('again').onclick=()=>p==='review'?start('review',[...new Set(st.ids.map(i=>Math.floor(i/SIZE)))]):start(p);$('hm').onclick=home;
 }
