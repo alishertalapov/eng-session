@@ -65,23 +65,30 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 let store={done:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.done)store=s}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const CUR=KEY+'_cur';
+const saveCur=()=>{try{if(st.view==='quiz'&&st.pos<st.order.length)localStorage.setItem(CUR,JSON.stringify(st));else localStorage.removeItem(CUR)}catch(e){}};
+const loadCur=()=>{try{const d=JSON.parse(localStorage.getItem(CUR)||'null');return d&&d.view==='quiz'&&d.order?d:null}catch(e){return null}};
+const dropCur=()=>{try{localStorage.removeItem(CUR)}catch(e){}};
 const unlocked=()=>PARTS;// index of first not-done part
 const range=p=>Q.map((_,i)=>i).filter(i=>Math.floor(i/SIZE)===p);
 let st={view:'home'};let busy=false;
 function header(){const d=Object.keys(store.done).filter(k=>k<PARTS).length;
   $('pbar').style.width=(d/PARTS*100)+'%';$('stat').textContent=`${d} / ${PARTS} бөлік жатталды`}
 function home(){
-  st={view:'home'};header();const u=unlocked();
+  const cur=loadCur();st={view:'home'};header();const u=unlocked();
   let h=Array.from({length:PARTS},(_,p)=>{const a=p*SIZE+1,b=Math.min((p+1)*SIZE,Q.length),done=store.done[p]!==undefined,open=p<=u;
     return `<div class="part ${open?'':'lock'}"><div class="t"><b>${p+1}-бөлік</b><span>№${a}–${b} · ${done?`<span class="tag">жатталды · ${store.done[p]}/${b-a+1}</span>`:'ашық'}</span></div>
     <div class="acts">${open?`<button data-s="${p}">Қарап шығу</button><button class="${done?'':'go'}" data-p="${p}">${done?'Қайталау':'Бастау'}</button>`:''}</div></div>`}).join('');
   const all=u>=PARTS;
   h+=`<div class="part ${all?'':'lock'}"><div class="t"><b>Қорытынды тест</b><span>200 сұрақ аралас · ашық</span></div><div class="acts">${all?'<button class="go" data-p="all">Бастау</button>':''}</div></div>
   <button class="reset" id="rst">Прогресті басынан бастау</button>`;
+  if(cur){const nm=cur.part==='all'?'Қорытынды тест':cur.part==='review'?`${cur.label}-бөліктер`:`${cur.part+1}-бөлік`;
+    h=`<div class="rev"><b>Тоқтаған жерден жалғастыру</b><span>${nm} · ${Math.min(cur.pos+1,cur.order.length)} / ${cur.order.length}${cur.round>1?` · ${cur.round}-айналым`:''}</span><button class="go" id="cont">Жалғастыру</button></div>`+h;}
   h=`<div class="rev"><b>Бірнеше бөлікті қосып жаттау</b><span>Қалаған бөліктеріңізді белгілеңіз, сұрақтары араласып келеді. Жатталған бөліктер алдын ала белгіленген.</span>
     <div class="chips">${Array.from({length:PARTS},(_,p)=>`<label><input type="checkbox" data-r="${p}" ${store.done[p]!==undefined?'checked':''}> ${p+1}${store.done[p]!==undefined?' ✓':''}</label>`).join('')}</div>
     <button class="go" id="rv"></button></div>`+h;
   $('app').innerHTML=h;
+  if($('cont'))$('cont').onclick=()=>{st=cur;quiz()};
   const rv=$('rv');
   if(rv){const sel=()=>[...document.querySelectorAll('[data-r]')].filter(x=>x.checked).map(x=>+x.dataset.r);
     const upd=()=>{const s=sel();rv.disabled=!s.length;rv.textContent=s.length?`Бастау · ${s.length} бөлік · ${s.length*SIZE} сұрақ`:'Бөлік таңдаңыз'};
@@ -89,7 +96,7 @@ function home(){
     rv.onclick=()=>{const s=sel();if(s.length)start('review',s)}}
   $('app').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>start(b.dataset.p==='all'?'all':+b.dataset.p));
   $('app').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>study(+b.dataset.s));
-  $('rst').onclick=e=>{if(e.target.dataset.c){store={done:{}};save();home()}else{e.target.dataset.c=1;e.target.textContent='Растау үшін тағы басыңыз'}};
+  $('rst').onclick=e=>{if(e.target.dataset.c){store={done:{}};save();dropCur();home()}else{e.target.dataset.c=1;e.target.textContent='Растау үшін тағы басыңыз'}};
 }
 function study(p){
   st={view:'study',part:p};
@@ -100,12 +107,13 @@ function study(p){
 }
 function start(p,sel){
   const ids=p==='all'?Q.map((_,i)=>i):p==='review'?sel.flatMap(range):range(p);
-  st={view:'quiz',part:p,phase:'test',lpos:0,learn:ids.slice(),order:shuffle(ids),pos:0,round:1,streak:{},picked:{},perm:{},first:null,firstOk:0,total:ids.length,ids,need:p==='review'&&sel.every(x=>store.done[x]!==undefined)?1:2,label:p==='review'?sel.map(x=>x+1).join(', '):''};
+  st={view:'quiz',part:p,phase:'test',lpos:0,learn:ids.slice(),order:shuffle(ids),pos:0,round:1,streak:{},picked:{},perm:{},first:null,firstOk:0,total:ids.length,ids,need:p==='review'?1:2,label:p==='review'?sel.map(x=>x+1).join(', '):''};
   quiz();
 }
 function permFor(i){return st.perm[i]||(st.perm[i]=shuffle(Q[i].o.map((_,k)=>k)))}
 function mastered(){return st.ids.filter(i=>(st.streak[i]||0)>=st.need).length}
 function quiz(){
+  saveCur();
   const name=st.part==='all'?'Қорытынды тест':st.part==='review'?`${st.label}-бөліктер`:`${st.part+1}-бөлік`;
   if(st.phase==='learn'){
     const i=st.learn[st.lpos],q=Q[i];
@@ -151,6 +159,7 @@ function advance(){
   quiz();scrollTo({top:0});
 }
 function finish(){
+  dropCur();
   const p=st.part;
   if(p!=='all'&&p!=='review'){const prev=store.done[p];store.done[p]=prev===undefined?st.first:Math.max(prev,st.first);save()}
   header();
@@ -166,7 +175,7 @@ addEventListener('keydown',e=>{if(st.view!=='quiz'||busy||st.phase!=='test')retu
   if(j>=0&&i!==undefined){const p=permFor(i);if(p[j]!==undefined)answer(p[j])}});
 const h=window.claude?.hot;
 h?.snapshot?.(()=>st);
-const boot=d=>{if(d&&d.view==='quiz'&&d.order){st=d;header();quiz()}else if(d&&d.view==='study')study(d.part);else home()};
+const boot=d=>{if(!(d&&d.view==='quiz'&&d.order))d=loadCur()&&{...loadCur()}||d;if(d&&d.view==='quiz'&&d.order){st=d;header();quiz()}else if(d&&d.view==='study')study(d.part);else home()};
 h?.ready?h.ready(boot):boot(h?.data??{});
 }
 </script></body></html>
