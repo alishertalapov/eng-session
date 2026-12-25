@@ -47,6 +47,10 @@ summary::-webkit-details-marker{display:none}
 .ans h4{font-size:15px;margin:16px 0 6px;font-weight:600}
 .ans p{margin:6px 0}.ans ul,.ans ol{margin:6px 0;padding-left:20px}.ans li{margin:3px 0}
 .tw{overflow-x:auto;margin:8px 0}
+.ta{width:100%;margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:16px/1.5 inherit;font-family:inherit;resize:vertical}
+.wc{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin-top:4px}
+.fb2{margin-top:12px;padding:12px 14px;border-radius:8px;background:var(--soft);font-size:15px}.fb2 b{font-weight:600}.fb2 p{margin:6px 0 0}
+.fb2 .ok{color:var(--ok);font-weight:500}.fb2 .bd{color:var(--bad);font-weight:500}.fb2 .md{font-weight:500}
 .cr{display:flex;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0;min-height:0;background:none;align-items:flex-start}
 .cn{flex:none;width:26px;color:var(--mut);font-size:14px;padding-top:1px}.cb{flex:1;display:grid;gap:3px}.cb b{font-weight:600;font-size:15px}.cb span{font-size:14.5px;line-height:1.5;color:#333}
 .key{border-left:2px solid var(--ink);padding:2px 0 2px 14px;margin:4px 0 16px}.key b,.own .lbl{display:block;font-weight:600;font-size:14px;margin-bottom:4px}.key ul{margin:0;padding-left:18px;font-size:15px}
@@ -127,21 +131,69 @@ function learn(){
   if($('no'))$('no').onclick=()=>{S.known[q.n]=false;save();stat();if(!L.again.includes(q.n))L.again.push(q.n);L.pos++;L.open=false;learn();scrollTo({top:0})};
 }
 function pick(p){const a=Q.filter(q=>q.p===p);return a[Math.floor(Math.random()*a.length)].n}
+let SMP=null,SMPready=false;
+try{window.claude?.use?.('sample').then(x=>{SMP=x;SMPready=true;if(S.view==='ticket')ticket()}).catch(()=>{SMPready=true})}catch(e){}
+const TK=KEY+'_t';
+try{const t=JSON.parse(localStorage.getItem(TK)||'null');if(t&&t.ids)T=Object.assign(t,{left:null})}catch(e){}
+const saveT=()=>{try{localStorage.setItem(TK,JSON.stringify(Object.assign({},T,{left:null})))}catch(e){}};
+const wc=s=>(s.trim().match(/\S+/g)||[]).length;
+const plain=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent.replace(/\s+/g,' ').trim()};
+const norm={20:'150–200',30:'250–300',50:'350–450'};
 function ticket(){
-  if(!T)T={ids:[pick(20),pick(30),pick(50)],open:{},left:null,min:60};
+  if(!T)T={ids:[pick(20),pick(30),pick(50)],open:{},left:null,min:60,ans:['','',''],res:null};
+  if(!T.ans)T.ans=['','',''];
   const fmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  const R=T.res;
   $('app').innerHTML=`<div class="card" style="margin-bottom:14px"><div class="meta"><span>Кездейсоқ билет: әр топтан бір сұрақ</span><span>${T.ids.map(n=>'№'+n).join(', ')}</span></div>
-  <div class="timer" id="tmv">${T.left===null?fmt(T.min*60):fmt(T.left)}</div>
+  <div class="timer" id="tmv">${T.left===null?fmt(T.min*60):fmt(Math.max(0,T.left))}</div>
   <div class="f" style="justify-content:center">${[[12,'20 балл · 12 мин'],[18,'30 балл · 18 мин'],[25,'50 балл · 25 мин'],[60,'Толық · 60 мин']].map(([m,t])=>`<button data-m="${m}" aria-pressed="${T.min===m}">${t}</button>`).join('')}</div>
   <div class="ctl"><button id="nt">Жаңа билет</button><button class="go" id="ts">${tm?'Тоқтату':'Таймерді бастау'}</button></div></div>
-  <div class="tick">${T.ids.map((n,i)=>{const q=Q.find(x=>x.n===n);return `<div class="tq"><div class="meta">${i+1}-сұрақ · ${q.p} балл · №${q.n}</div><div style="font-weight:500">${esc(q.q)}</div>
-  ${T.open[n]?'<div class="ans" style="padding:10px 0 0">'+planH(q)+body(q)+'</div>':''}<div class="mk"><button data-o="${n}">${T.open[n]?'Жауапты жасыру':'Жауапты көру'}</button></div></div>`}).join('')}</div>
-  <p class="hint">Жазуға 60 минут беріледі. Уақытты балға қарай бөліңіз: 20 балдыққа 12 мин (150–200 сөз), 30 балдыққа 18 мин (250–300 сөз), 50 балдыққа 25 мин (350–450 сөз), соңғы 5 минут тексеруге.</p>`;
+  ${R?`<div class="card res" style="margin-bottom:14px"><div class="meta"><span>Болжамды баға</span><span>100 балдан</span></div><div class="timer">${R.total}</div><p style="margin:4px 0 0">${esc(R.comment||'')}</p><p class="hint">Бұл — Claude-тың лекциялық жауаппен салыстырып қойған болжамды бағасы. Нақты бағаны мұғалім қояды.</p></div>`:''}
+  <div class="tick">${T.ids.map((n,i)=>{const q=Q.find(x=>x.n===n);const r=R&&R.questions&&R.questions[i];return `<div class="tq"><div class="meta">${i+1}-сұрақ · ${q.p} балл · №${q.n}</div><div style="font-weight:500">${esc(q.q)}</div>
+  <textarea id="ans${i}" class="ta" rows="${q.p===50?10:q.p===30?8:6}" placeholder="Жауабыңызды осында жазыңыз">${esc(T.ans[i])}</textarea>
+  <div class="wc"><span id="wc${i}">${wc(T.ans[i])} сөз</span><span>ұсынылатын көлем: ${norm[q.p]} сөз</span></div>
+  ${r?`<div class="fb2"><b>${r.score} / ${q.p} балл</b>${r.strong?`<p><span class="ok">Жақсы жағы:</span> ${esc(r.strong)}</p>`:''}${r.missing?`<p><span class="bd">Жетіспейді:</span> ${esc(r.missing)}</p>`:''}${r.advice?`<p><span class="md">Кеңес:</span> ${esc(r.advice)}</p>`:''}</div>`:''}
+  ${T.open[n]?'<div class="ans" style="padding:10px 0 0">'+planH(q)+body(q)+'</div>':''}<div class="mk"><button data-o="${n}">${T.open[n]?'Үлгі жауапты жасыру':'Үлгі жауапты көру'}</button></div></div>`}).join('')}</div>
+  <div class="ctl" style="margin-top:16px">${SMP?`<button class="go" id="chk" ${T.checking?'disabled':''}>${T.checking?'Тексеріліп жатыр…':R?'Қайта тексеру':'Жауаптарды тексеру және баға қою'}</button>`:`<p class="hint" style="margin:0">${SMPready?'Жауапты Claude арқылы тексеру тек Claude ішінде ашылған нұсқада жұмыс істейді. Мұнда үлгі жауаппен өзіңіз салыстыра аласыз.':'Тексеру мүмкіндігі жүктелуде…'}</p>`}</div>
+  <p class="hint" id="cerr"></p>
+  <p class="hint">Жазуға 60 минут беріледі. Уақытты балға қарай бөліңіз: 20 балдыққа 12 мин, 30 балдыққа 18 мин, 50 балдыққа 25 мин, соңғы 5 минут тексеруге.</p>`;
+  T.ids.forEach((n,i)=>{const ta=$('ans'+i);ta.oninput=()=>{T.ans[i]=ta.value;$('wc'+i).textContent=wc(ta.value)+' сөз';saveT()}});
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{T.min=+b.dataset.m;T.left=null;if(tm){clearInterval(tm);tm=null}ticket()});
-  document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{T.open[b.dataset.o]=!T.open[b.dataset.o];ticket()});
-  $('nt').onclick=()=>{if(tm){clearInterval(tm);tm=null}T=null;ticket()};
+  document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{T.open[b.dataset.o]=!T.open[b.dataset.o];saveT();ticket()});
+  $('nt').onclick=()=>{if(tm){clearInterval(tm);tm=null}T=null;ticket();saveT()};
   $('ts').onclick=()=>{if(tm){clearInterval(tm);tm=null;ticket();return}if(T.left===null||T.left<=0)T.left=T.min*60;
-    tm=setInterval(()=>{T.left--;const e=$('tmv');if(e)e.textContent=fmt(Math.max(0,T.left));if(T.left<=0){clearInterval(tm);tm=null;if(e)e.textContent='Уақыт бітті'}},1000);ticket()};
+    tm=setInterval(()=>{T.left--;const e=$('tmv');if(e)e.textContent=fmt(Math.max(0,T.left));if(T.left<=0){clearInterval(tm);tm=null;if(e)e.textContent='Уақыт бітті';const b=$('ts');if(b)b.textContent='Таймерді бастау'}},1000);ticket()};
+  if($('chk'))$('chk').onclick=check;
+}
+async function check(){
+  if(!SMP||T.checking)return;
+  if(T.ans.every(a=>!a.trim())){$('cerr').textContent='Алдымен кем дегенде бір сұраққа жауап жазыңыз.';return}
+  T.checking=true;ticket();
+  const items=T.ids.map((n,i)=>{const q=Q.find(x=>x.n===n);return `### ${i+1}-сұрақ (${q.p} балл, ${q.p===50?'бағалау/талдау сұрағы':q.p===30?'талдау/салыстыру сұрағы':'қолдану сұрағы'})
+Сұрақ: ${q.q}
+Үлгі жауаптың негізгі ойлары: ${q.k.map(plain).join('; ')}
+Үлгі түсіндірме: ${plain(q.o)}
+Студенттің жауабы (${wc(T.ans[i])} сөз): """${T.ans[i].trim()||'(жауап жоқ)'}"""`}).join('\n\n');
+  const prompt=`Сен магистратурадағы «Басқару психологиясы» пәнінің әділ, бірақ талапшыл оқытушысысың. Жазбаша емтихан: 60 минутта 3 сұраққа жауап (20 + 30 + 50 = 100 балл). Студенттің әр жауабын үлгі жауаппен салыстырып, болжамды балл қой.
+
+Бағалау критерийлері (әр сұрақтың максимал балына пропорционал):
+- мазмұнның дұрыстығы және негізгі ойларды қамтуы — 50%;
+- құрылым (анықтама, негізгі бөлім, қорытынды) — 20%;
+- мысал және өз талдауы (50 балдық сұрақта өз бағасы мен сыни көзқарас міндетті) — 20%;
+- пән терминдері мен автор аттарын дұрыс қолдануы — 10%.
+Ережелер: студент өз сөзімен жазса да, мағынасы дұрыс болса, толық балл бер. Үлгіде жоқ, бірақ ғылыми дұрыс ойларды да есепке ал. Сұраққа қатысы жоқ немесе қате мәлімет үшін балл берме. Бос жауапқа 0 қой. Көлемі ұсынылғаннан (20 балл: 150–200, 30 балл: 250–300, 50 балл: 350–450 сөз) әлдеқайда аз болса, толықтығы үшін балл төмендет. Тым жоғары да, тым төмен де бағалама.
+
+${items}
+
+Тек JSON қайтар, басқа мәтінсіз, барлық мәтін қазақ тілінде, әр өріс 1–2 сөйлем:
+{"questions":[{"score":<бүтін сан>,"strong":"жақсы жағы","missing":"нені қосу керек еді","advice":"қысқа кеңес"}, ... үш сұрақ ретімен],"comment":"жалпы 1–2 сөйлем пікір"}`;
+  try{
+    const r=await SMP.json(prompt,{modelTier:'default',cache:false});
+    const qs=(r&&Array.isArray(r.questions)?r.questions:[]).slice(0,3).map((x,i)=>{const mx=Q.find(q=>q.n===T.ids[i]).p;return {score:Math.max(0,Math.min(mx,Math.round(+x.score||0))),strong:String(x.strong||''),missing:String(x.missing||''),advice:String(x.advice||'')}});
+    while(qs.length<3)qs.push({score:0,strong:'',missing:'',advice:''});
+    T.res={questions:qs,total:qs.reduce((a,b)=>a+b.score,0),comment:String(r&&r.comment||'')};
+  }catch(e){T.checking=false;ticket();$('cerr').textContent=e&&e.code==='rate_limited'?'Қазір сұраныс көп, біраздан кейін қайта көріңіз.':e&&e.code==='not_granted'?'Claude-қа рұқсат берілмеді.':'Тексеру сәтсіз аяқталды, қайта көріңіз.';return}
+  T.checking=false;saveT();ticket();
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>nav(b.dataset.v));
 nav(['cheat','list','learn','ticket'].includes(S.view)?S.view:'list');
